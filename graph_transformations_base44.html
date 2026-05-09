@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Graph Transformations Explorer</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg2: #f5f5f4;
+      --text: #1a1a18;
+      --text2: #6b6b67;
+      --text3: #9d9d98;
+      --border: rgba(0,0,0,0.12);
+      --border2: rgba(0,0,0,0.22);
+      --blue: #185FA5;
+      --blue-light: #E6F1FB;
+      --blue-mid: #378ADD;
+      --orange: #D85A30;
+      --red-text: #A32D2D;
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1a;
+        --bg2: #252523;
+        --text: #f0efeb;
+        --text2: #a0a09b;
+        --text3: #6b6b67;
+        --border: rgba(255,255,255,0.1);
+        --border2: rgba(255,255,255,0.2);
+        --blue-light: #0c2d4a;
+      }
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .header {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .header h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+    .header span { font-size: 12px; color: var(--text2); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 680px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .panel { display: flex; flex-direction: column; gap: 10px; }
+
+    .card {
+      background: var(--bg2);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+
+    .card-title {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text2);
+      margin-bottom: 9px;
+    }
+
+    .tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+    .tab {
+      flex: 1;
+      padding: 6px 4px;
+      font-size: 11px;
+      font-weight: 500;
+      font-family: 'DM Sans', sans-serif;
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      color: var(--text2);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.12s;
+    }
+    .tab.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .input-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+    .input-label { font-size: 11px; color: var(--text2); }
+
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      padding: 7px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus { border-color: var(--blue-mid); }
+
+    .btn {
+      width: 100%;
+      padding: 8px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.12s;
+      margin-bottom: 5px;
+    }
+    .btn:hover { background: var(--bg2); }
+    .btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn.primary:hover { background: #0C447C; }
+    .btn.ghost { color: var(--text2); font-size: 11px; }
+    .btn.refl { font-size: 11px; }
+    .btn.refl.active { background: var(--orange); color: #fff; border-color: var(--orange); }
+
+    .reflect-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+
+    .eq-box {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .eq-original { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+    .eq-transformed {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--blue);
+      line-height: 1.5;
+      word-break: break-all;
+    }
+
+    .note { font-size: 10px; color: var(--text3); line-height: 1.6; }
+    .error-msg { font-size: 10px; color: var(--red-text); min-height: 14px; }
+
+    .summary-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+    .badge {
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      border: 0.5px solid var(--border);
+      color: var(--text2);
+      background: var(--bg);
+    }
+    .badge.on {
+      background: var(--blue-light);
+      border-color: var(--blue-mid);
+      color: var(--blue);
+    }
+
+    .canvas-wrap {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    canvas { display: block; width: 100%; cursor: crosshair; }
+
+    .point-info {
+      font-size: 10px;
+      color: var(--text2);
+      padding: 4px 12px 5px;
+      font-family: 'JetBrains Mono', monospace;
+      min-height: 20px;
+      border-bottom: 0.5px solid var(--border);
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      padding: 7px 12px;
+      flex-wrap: wrap;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--text2); }
+    .ldot { width: 22px; height: 2px; border-radius: 1px; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: 3px;
+      padding: 1px 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>Graph Transformations Explorer</h1>
+    <span>Sections 8.3.1 – 8.3.3 · Translation · Stretch · Reflection</span>
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+
+      <!-- Function input -->
+      <div class="card">
+        <div class="card-title">Function</div>
+        <div class="input-row">
+          <label class="input-label">f(x) =</label>
+          <input type="text" id="fnInput" value="x^2" placeholder="e.g. x^3, 1/x, Math.sin(x)" />
+          <div class="error-msg" id="fnError"></div>
+        </div>
+        <button class="btn primary" onclick="plotOriginal()">Plot f(x)</button>
+        <div class="note">
+          Try: <code>x^2</code> <code>x^3</code> <code>1/x</code> <code>1/x^2</code><br>
+          <code>Math.sin(x)</code> <code>Math.log(x)</code> <code>Math.sqrt(x)</code> <code>Math.exp(x)</code>
+        </div>
+      </div>
+
+      <!-- Transformation tabs -->
+      <div class="card">
+        <div class="card-title">Transformation</div>
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab('translate')">Translate</button>
+          <button class="tab" onclick="switchTab('stretch')">Stretch</button>
+          <button class="tab" onclick="switchTab('reflect')">Reflect</button>
+        </div>
+
+        <!-- Translate -->
+        <div class="tab-panel active" id="tab-translate">
+          <div class="input-row">
+            <label class="input-label">Horizontal (a) — x is replaced by (x + a)</label>
+            <input type="number" id="hShift" value="0" step="0.5" />
+          </div>
+          <div class="note" style="margin-bottom:7px;">Positive a → moves left &nbsp;|&nbsp; Negative a → moves right</div>
+          <div class="input-row">
+            <label class="input-label">Vertical (b) — adds b to y</label>
+            <input type="number" id="vShift" value="0" step="0.5" />
+          </div>
+          <div class="note" style="margin-bottom:9px;">Positive b → moves up &nbsp;|&nbsp; Negative b → moves down</div>
+          <button class="btn primary" onclick="applyAll()">Apply translation</button>
+          <button class="btn ghost" onclick="resetAll()">Reset all transformations</button>
+        </div>
+
+        <!-- Stretch -->
+        <div class="tab-panel" id="tab-stretch">
+          <div class="input-row">
+            <label class="input-label">Horizontal scale factor (b) — replaces x with bx, stretch = 1/b</label>
+            <input type="number" id="hScale" value="1" step="0.25" min="0.01" />
+          </div>
+          <div class="note" style="margin-bottom:7px;">b &gt; 1 → compresses horizontally &nbsp;|&nbsp; 0 &lt; b &lt; 1 → stretches horizontally</div>
+          <div class="input-row">
+            <label class="input-label">Vertical scale factor (b) — multiplies y by b</label>
+            <input type="number" id="vScale" value="1" step="0.25" />
+          </div>
+          <div class="note" style="margin-bottom:9px;">b &gt; 1 → taller &nbsp;|&nbsp; 0 &lt; b &lt; 1 → flatter &nbsp;|&nbsp; b &lt; 0 → also reflects</div>
+          <button class="btn primary" onclick="applyAll()">Apply stretch</button>
+          <button class="btn ghost" onclick="resetAll()">Reset all transformations</button>
+        </div>
+
+        <!-- Reflect -->
+        <div class="tab-panel" id="tab-reflect">
+          <div class="reflect-grid">
+            <button class="btn refl" id="btnRefY" onclick="toggleRef('y')">
+              Reflect in y-axis<br><span style="font-size:9px;opacity:0.7;">x replaced by −x</span>
+            </button>
+            <button class="btn refl" id="btnRefX" onclick="toggleRef('x')">
+              Reflect in x-axis<br><span style="font-size:9px;opacity:0.7;">y replaced by −y</span>
+            </button>
+          </div>
+          <div class="note" style="margin-bottom:9px;">Reflections combine with stretches and translations. Toggle on/off, then apply.</div>
+          <button class="btn primary" onclick="applyAll()">Apply reflection</button>
+          <button class="btn ghost" onclick="resetAll()">Reset all transformations</button>
+        </div>
+      </div>
+
+      <!-- Equation display -->
+      <div class="card">
+        <div class="card-title">Equation</div>
+        <div class="eq-box">
+          <div class="eq-original" id="eqOriginal">y = f(x)</div>
+          <div class="eq-transformed" id="eqTransformed">y = f(x)</div>
+        </div>
+        <div class="summary-row" id="summaryBadges"></div>
+        <div class="note" id="translationNote" style="margin-top:7px;">
+          Plot a function, then apply a transformation.
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Graph -->
+    <div>
+      <div class="canvas-wrap">
+        <canvas id="graphCanvas" height="440"></canvas>
+        <div class="point-info" id="pointInfo">&nbsp;</div>
+        <div class="legend">
+          <div class="legend-item">
+            <div class="ldot" style="background:#378ADD;opacity:0.5;"></div>
+            Original f(x)
+          </div>
+          <div class="legend-item">
+            <div class="ldot" style="background:#D85A30; border-top:2px dashed #D85A30; height:0; opacity:1;"></div>
+            Transformed g(x)
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('graphCanvas');
+    const ctx = canvas.getContext('2d');
+    let W, H, originX, originY, scale;
+    let currentFn = null, currentFnStr = '';
+    let activeTab = 'translate';
+    let reflectY = false, reflectX = false;
+    let transformed = false;
+
+    function resize() {
+      const wrap = canvas.parentElement;
+      const rect = wrap.getBoundingClientRect();
+      W = rect.width;
+      H = 440;
+      canvas.width = W;
+      canvas.height = H;
+      originX = W / 2;
+      originY = H / 2;
+      scale = Math.min(W, H) / 10;
+      draw();
+    }
+
+    function switchTab(t) {
+      activeTab = t;
+      const names = ['translate', 'stretch', 'reflect'];
+      document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', names[i] === t));
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + t).classList.add('active');
+    }
+
+    function toggleRef(axis) {
+      if (axis === 'y') {
+        reflectY = !reflectY;
+        document.getElementById('btnRefY').classList.toggle('active', reflectY);
+      } else {
+        reflectX = !reflectX;
+        document.getElementById('btnRefX').classList.toggle('active', reflectX);
+      }
+    }
+
+    function isDark() {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function getGridColors() {
+      const d = isDark();
+      return {
+        bg:    d ? '#1c1c1a' : '#ffffff',
+        grid:  d ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+        axis:  d ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.22)',
+        tick:  d ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.3)',
+        label: d ? 'rgba(255,255,255,0.38)' : 'rgba(0,0,0,0.38)',
+      };
+    }
+
+    function toCanvas(x, y) {
+      return [originX + x * scale, originY - y * scale];
+    }
+
+    function fromCanvas(cx, cy) {
+      return [(cx - originX) / scale, (originY - cy) / scale];
+    }
+
+    function drawGrid() {
+      const c = getGridColors();
+      ctx.fillStyle = c.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      const step = scale;
+      ctx.lineWidth = 0.5;
+
+      // minor grid
+      ctx.strokeStyle = c.grid;
+      for (let x = originX % step; x < W; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      }
+      for (let y = originY % step; y < H; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      // axes
+      ctx.strokeStyle = c.axis;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, originY); ctx.lineTo(W, originY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(originX, 0); ctx.lineTo(originX, H); ctx.stroke();
+
+      // tick marks and labels
+      ctx.fillStyle = c.label;
+      ctx.font = '10px JetBrains Mono, monospace';
+      for (let i = -12; i <= 12; i++) {
+        if (i === 0) continue;
+        const [cx] = toCanvas(i, 0);
+        if (cx > 14 && cx < W - 14) {
+          ctx.beginPath(); ctx.moveTo(cx, originY - 3); ctx.lineTo(cx, originY + 3);
+          ctx.strokeStyle = c.tick; ctx.lineWidth = 0.5; ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.fillText(i, cx, originY + 13);
+        }
+        const [, cy] = toCanvas(0, i);
+        if (cy > 14 && cy < H - 14) {
+          ctx.beginPath(); ctx.moveTo(originX - 3, cy); ctx.lineTo(originX + 3, cy);
+          ctx.strokeStyle = c.tick; ctx.lineWidth = 0.5; ctx.stroke();
+          ctx.textAlign = 'right';
+          ctx.fillText(i, originX - 7, cy + 3);
+        }
+      }
+
+      ctx.textAlign = 'center';
+      ctx.fillText('x', W - 12, originY - 8);
+      ctx.fillText('y', originX + 10, 14);
+      ctx.fillText('O', originX - 10, originY + 13);
+    }
+
+    function plotFn(fn, color, dashed, alpha) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = alpha || 1;
+      if (dashed) ctx.setLineDash([7, 4]);
+      else ctx.setLineDash([]);
+
+      const steps = W * 2;
+      const xMin = -originX / scale;
+      const xMax = (W - originX) / scale;
+      let prevValid = false;
+
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const x = xMin + (i / steps) * (xMax - xMin);
+        let y;
+        try { y = fn(x); } catch (e) { prevValid = false; continue; }
+        if (!isFinite(y) || isNaN(y) || Math.abs(y) > 600) { prevValid = false; continue; }
+        const [cx, cy] = toCanvas(x, y);
+        if (!prevValid) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+        prevValid = true;
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function getParams() {
+      return {
+        h:  parseFloat(document.getElementById('hShift').value) || 0,
+        v:  parseFloat(document.getElementById('vShift').value) || 0,
+        hs: parseFloat(document.getElementById('hScale').value) || 1,
+        vs: parseFloat(document.getElementById('vScale').value) || 1,
+      };
+    }
+
+    function buildTransformedFn() {
+      if (!currentFn) return null;
+      const { h, v, hs, vs } = getParams();
+      return x => {
+        let xIn = reflectY ? -x : x;
+        xIn = xIn * hs + h;
+        let y = currentFn(xIn);
+        y = y * vs + v;
+        if (reflectX) y = -y;
+        return y;
+      };
+    }
+
+    function isIdentity() {
+      const { h, v, hs, vs } = getParams();
+      return h === 0 && v === 0 && hs === 1 && vs === 1 && !reflectY && !reflectX;
+    }
+
+    function draw() {
+      drawGrid();
+      if (!currentFn) return;
+      plotFn(currentFn, '#378ADD', false, 0.45);
+      if (transformed && !isIdentity()) {
+        const tfn = buildTransformedFn();
+        if (tfn) plotFn(tfn, '#D85A30', true, 1);
+      }
+    }
+
+    function fmtNum(n) {
+      return Number.isInteger(n) ? n : parseFloat(n.toFixed(3));
+    }
+
+    function buildEquationStr() {
+      if (!currentFnStr) return { orig: 'y = f(x)', trans: 'y = f(x)', notes: [], badges: [] };
+      const { h, v, hs, vs } = getParams();
+      let s = currentFnStr;
+      const notes = [], badges = [];
+
+      // Build the x expression from inside out
+      let xCore = 'x';
+
+      if (reflectY) {
+        xCore = '-x';
+        notes.push('x replaced by -x  →  reflection in the y-axis');
+        badges.push({ label: 'Reflect y-axis', on: true });
+      }
+
+      if (hs !== 1 && hs !== 0) {
+        xCore = reflectY ? `(${fmtNum(hs)}*(-x))` : `(${fmtNum(hs)}x)`;
+        notes.push(`x replaced by ${fmtNum(hs)}x  →  horizontal stretch, scale factor 1/${fmtNum(hs)}`);
+        badges.push({ label: `Horiz stretch ×1/${fmtNum(hs)}`, on: true });
+      }
+
+      if (h !== 0) {
+        const sgn = h > 0 ? '+' : '-';
+        const absH = Math.abs(fmtNum(h));
+        const inner = (hs !== 1 && hs !== 0)
+          ? (reflectY ? `${fmtNum(hs)}·(-x)` : `${fmtNum(hs)}x`)
+          : (reflectY ? '-x' : 'x');
+        xCore = `(${inner} ${sgn} ${absH})`;
+        const dir = h > 0 ? 'left' : 'right';
+        notes.push(`x replaced by (x ${sgn} ${absH})  →  translation ${absH} unit${absH === 1 ? '' : 's'} to the ${dir}`);
+        badges.push({ label: `Translate x ${h > 0 ? '+' : ''}${fmtNum(h)}`, on: true });
+      }
+
+      // Substitute xCore into function string
+      // Replace standalone x (not part of Math.xxx or exp etc.)
+      let fnExpr = s.replace(/(?<![a-zA-Z])x(?![a-zA-Z0-9_])/g, xCore);
+
+      let fullExpr = fnExpr;
+
+      if (vs !== 1) {
+        fullExpr = `${fmtNum(vs)} * (${fnExpr})`;
+        notes.push(`y multiplied by ${fmtNum(vs)}  →  vertical stretch, scale factor ${fmtNum(vs)}`);
+        badges.push({ label: `Vert stretch ×${fmtNum(vs)}`, on: true });
+      }
+
+      if (reflectX) {
+        fullExpr = `-(${fullExpr})`;
+        notes.push('y replaced by -y  →  reflection in the x-axis');
+        badges.push({ label: 'Reflect x-axis', on: true });
+      }
+
+      if (v !== 0) {
+        const sgn = v > 0 ? '+' : '-';
+        const absV = Math.abs(fmtNum(v));
+        fullExpr = `${fullExpr} ${sgn} ${absV}`;
+        const dir = v > 0 ? 'upwards' : 'downwards';
+        notes.push(`y ${sgn === '+' ? 'increased' : 'decreased'} by ${absV}  →  translation ${absV} unit${absV === 1 ? '' : 's'} ${dir}`);
+        badges.push({ label: `Translate y ${v > 0 ? '+' : ''}${fmtNum(v)}`, on: true });
+      }
+
+      return {
+        orig: `y = ${currentFnStr}`,
+        trans: `y = ${fullExpr}`,
+        notes,
+        badges
+      };
+    }
+
+    function updateEquationDisplay() {
+      const { orig, trans, notes, badges } = buildEquationStr();
+      document.getElementById('eqOriginal').textContent = orig;
+      document.getElementById('eqTransformed').textContent = trans;
+
+      const noteEl = document.getElementById('translationNote');
+      if (notes.length) {
+        noteEl.innerHTML = notes.map(n => `<span style="display:block;">${n}</span>`).join('');
+      } else {
+        noteEl.textContent = currentFnStr
+          ? 'No transformation applied yet.'
+          : 'Plot a function, then apply a transformation.';
+      }
+
+      const badgeEl = document.getElementById('summaryBadges');
+      badgeEl.innerHTML = badges.map(b =>
+        `<span class="badge ${b.on ? 'on' : ''}">${b.label}</span>`
+      ).join('');
+    }
+
+    function parseFunction(str) {
+      let s = str.trim()
+        .replace(/\^/g, '**')
+        .replace(/(\d)(x)/g, '$1*$2')
+        .replace(/(\d)\(/g, '$1*(');
+      return new Function('x', '"use strict"; return ' + s + ';');
+    }
+
+    function plotOriginal() {
+      const str = document.getElementById('fnInput').value;
+      const errEl = document.getElementById('fnError');
+      errEl.textContent = '';
+      try {
+        const fn = parseFunction(str);
+        fn(1); fn(0); fn(-1); // test parse
+        currentFn = fn;
+        currentFnStr = str;
+        resetAll(true);
+      } catch (e) {
+        errEl.textContent = 'Could not parse — check syntax (use * for multiply, ^ for power)';
+      }
+    }
+
+    function applyAll() {
+      if (!currentFn) return;
+      transformed = true;
+      updateEquationDisplay();
+      draw();
+    }
+
+    function resetAll(keepFn) {
+      document.getElementById('hShift').value = 0;
+      document.getElementById('vShift').value = 0;
+      document.getElementById('hScale').value = 1;
+      document.getElementById('vScale').value = 1;
+      reflectY = false;
+      reflectX = false;
+      transformed = false;
+      document.getElementById('btnRefY').classList.remove('active');
+      document.getElementById('btnRefX').classList.remove('active');
+      updateEquationDisplay();
+      draw();
+    }
+
+    // Mouse hover to read coordinates
+    canvas.addEventListener('mousemove', e => {
+      const r = canvas.getBoundingClientRect();
+      const cx = (e.clientX - r.left) * (W / r.width);
+      const cy = (e.clientY - r.top) * (H / r.height);
+      const [x, y] = fromCanvas(cx, cy);
+      if (!currentFn) return;
+      let info = `x = ${x.toFixed(2)}`;
+      try {
+        const fy = currentFn(x);
+        if (isFinite(fy)) info += `   |   f(x) = ${fy.toFixed(3)}`;
+      } catch (e) {}
+      if (transformed && !isIdentity()) {
+        const tfn = buildTransformedFn();
+        try {
+          const ty = tfn(x);
+          if (isFinite(ty)) info += `   |   g(x) = ${ty.toFixed(3)}`;
+        } catch (e) {}
+      }
+      document.getElementById('pointInfo').textContent = info;
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      document.getElementById('pointInfo').textContent = '\u00a0';
+    });
+
+    // Keyboard shortcuts
+    ['fnInput', 'hShift', 'vShift', 'hScale', 'vScale'].forEach(id => {
+      document.getElementById(id).addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          id === 'fnInput' ? plotOriginal() : applyAll();
+        }
+      });
+    });
+
+    window.addEventListener('resize', resize);
+    resize();
+    plotOriginal();
+  </script>
+</body>
+</html>
